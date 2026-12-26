@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+/* live: applies only while motion is on. */
+@custom-variant live (html[data-motion="on"]:not([data-world="off"]) &);
+/* still: no motion, no WebGL or no JavaScript. The studio appears as pictures. */
+@custom-variant still (html:not([data-motion="on"]) &, html[data-world="off"] &);
+
+/* wide: matches the studio's own test for landscape framing. */
+@custom-variant wide (@media (min-aspect-ratio: 17/20));
+
+/* The KAVIQ palette. Deep navy leads against cream light, two blue-greys support. */
+@theme {
+  --color-*: initial;
+  --color-navy: #172137;
+  --color-cream: #f0ebd9;
+  --color-mist: #a6aec0;
+  --color-steel: #64738d;
+  --color-deep: #202c46;
+  --color-surface: #2d3b57;
+  --color-light: #f6f3e9;
+  --color-current: currentColor;
+  --color-transparent: transparent;
+
+  --font-display: var(--font-anybody), system-ui, sans-serif;
+  --font-sans: var(--font-manrope), system-ui, sans-serif;
+
+  --text-hero: clamp(2.5rem, min(7.5vw, 13.5svh), 9.5rem);
+  --text-hero--line-height: 0.9;
+  --text-display: clamp(2.1rem, min(5.9vw, 11svh), 6.6rem);
+  --text-display--line-height: 0.95;
+  --text-title: clamp(1.5rem, 2.5vw, 2.7rem);
+  --text-title--line-height: 1.05;
+  --text-lead: clamp(1.15rem, 1.55vw, 1.6rem);
+  --text-lead--line-height: 1.42;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+
+  --ease-ribbon: cubic-bezier(0.7, 0, 0.15, 1);
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --spacing-gutter: clamp(1.25rem, 3.2vw, 4rem);
+  --spacing-section: clamp(6rem, 13vw, 14rem);
+}
+
+@layer base {
+  html { --head: var(--color-navy); --text: var(--color-navy); overflow-x: clip; background: var(--color-cream); color: var(--text); -webkit-text-size-adjust: 100%; scrollbar-color: var(--color-navy) var(--color-cream); }
+  body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; overflow-x: clip; min-height: 100svh; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 640; letter-spacing: -0.018em; text-wrap: balance; }
+  h1, h2, h3, strong, label, .font-display { color: var(--head); }
+  p { text-wrap: pretty; }
+  .font-display { font-weight: 640; letter-spacing: -0.018em; }
+  ::selection { background: var(--color-navy); color: var(--color-cream); }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: progress; }
+}
+
+/* Light and dark grounds. Each resets the heading and text colours inside it. */
+@utility on-cream { --head: var(--color-navy); --text: var(--color-navy); background: linear-gradient(120deg, var(--color-cream), var(--color-light)); color: var(--text); }
+@utility on-navy { --head: var(--color-cream); --text: var(--color-cream); background: var(--color-navy); color: var(--text); }
+/* Letter paper. Its height can fold towards the middle before it goes into the envelope. */
+@utility on-paper { --head: var(--color-navy); --text: var(--color-navy); isolation: isolate; &::before { content: ""; position: absolute; inset: var(--fold-t, 0px) 0 var(--fold-b, 0px); z-index: -1; opacity: var(--paper, 1); background: linear-gradient(100deg, var(--color-light), var(--color-cream)); box-shadow: 0 40px 80px -30px rgb(10 15 28 / 0.75); } }
+@utility on-mist { --head: var(--color-navy); --text: var(--color-navy); background: var(--color-mist); color: var(--text); }
+@utility night { --head: var(--color-cream); --text: var(--color-cream); color: var(--text); }
+@utility label { --head: var(--color-navy); --text: var(--color-navy); color: var(--text); background: var(--color-light); border: 2px solid var(--color-navy); padding: clamp(1.25rem, 2.1vw, 2.25rem); }
+/* Lettering straight on the studio: navy by day, cream after dark. */
+@utility sky-ink { --bar: var(--color-cream); --head: var(--color-navy); color: var(--color-navy); html[data-sky="night"] & { --bar: var(--color-steel); --head: var(--color-cream); color: var(--color-cream); } }
+/* The words of the entrance: navy on light by day, cream on navy after dark. */
+.entry { --ground: var(--color-cream); html[data-sky="night"]:not([data-world="off"]) & { --ground: var(--color-navy); } }
+@utility grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(1rem, 1.7vw, 2rem); }
+@utility px-gutter { padding-inline: var(--spacing-gutter); }
+
+/* Text link: rule redraws itself on hover. */
+@utility link {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+  transition: background-size 0.5s var(--ease-ribbon);
+  padding-bottom: 0.15em;
+  &:hover { background-size: 0% 1px; background-position: 100% 100%; }
+}
+
+html[data-sky="night"]:not([data-world="off"]) [data-stop] { --head: var(--color-cream); --text: var(--color-cream); color: var(--text); }
+
+/* Holding a finger on the studio folds it, so it must not start selecting text. Cards keep selectable words. */
+html[data-motion="on"]:not([data-world="off"]) [data-stop] { user-select: none; -webkit-touch-callout: none; & [data-solid] { user-select: text; } & [data-solid] button { user-select: none; } }
+
+/* While it is folded by hand the words step aside, so there is only the studio to look at. */
+html[data-motion="on"] main :is([data-stop] h1, .label, [data-after]) { transition: filter 0.35s ease; }
+html[data-held] main :is([data-stop] h1, .label, [data-after]) { filter: opacity(0); }
+
+/* Lenis */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: clip; }
+
+/* The entrance: a loading screen over everything, then the ground under the words of the home page. If its script never runs, it clears by itself. */
+.entrance { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: var(--color-navy); touch-action: none; html[data-sky="night"]:not([data-world="off"]) & { --head: var(--color-cream); color: var(--color-cream); } animation: entrance-out 0.5s ease 11s forwards; &[data-stage="hero"] { z-index: 5; pointer-events: none; } }
+@keyframes entrance-out { to { opacity: 0; visibility: hidden; } }
+
+@property --at { syntax: "<number>"; inherits: true; initial-value: 1; }
+@keyframes water { to { mask-position: 0 12px; } }
+@keyframes glint { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes lead { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+@keyframes twinkle { 0%, 100% { transform: none; } 50% { transform: scale(1.35) rotate(45deg); } }
+@keyframes beat { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+
+/* Halflight title sequence: a beam crosses and the name exists only inside it. */
+@property --beam { syntax: "<percentage>"; inherits: true; initial-value: -30%; }
+@property --beam-w { syntax: "<percentage>"; inherits: true; initial-value: 8%; }
+@keyframes beam { 0% { --beam: -34%; --beam-w: 5%; } 45% { --beam: 36%; --beam-w: 34%; } 60% { --beam: 50%; --beam-w: 34%; } 100% { --beam: 122%; --beam-w: 4%; } }
+.beam { animation: beam 7s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.beam .lit { clip-path: polygon(calc(var(--beam) + 8%) 0, calc(var(--beam) + var(--beam-w) + 8%) 0, calc(var(--beam) + var(--beam-w) - 8%) 100%, calc(var(--beam) - 8%) 100%); }
+
+html[data-motion="off"] {
+  & *, & *::before, & *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  & .entrance { animation-delay: 4s !important; }
+  & .beam { animation: none !important; --beam: 0%; --beam-w: 100%; }
+}

@@ -1,0 +1,12 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.data
+.art-cache
+
+.vercel
+.env*
+.claude

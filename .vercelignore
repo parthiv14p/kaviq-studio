@@ -1,0 +1,8 @@
+node_modules
+.next
+.data
+.art-cache
+.claude
+.env*
+!.env.example
+*.tsbuildinfo
