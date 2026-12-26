@@ -37,6 +37,7 @@ The site is live at https://kaviqstudio.vercel.app. Vercel watches the `main` br
 
 Everyone starts with motion on. The Motion switch in the footer turns it off, and the choice is saved in their browser. To follow each visitor's device setting instead, change the default in the `seen` script in `src/app/layout.tsx`.
 
+- `src/components/home/headline.tsx` – the star that writes the hero headline on computers. `MADE` holds the words it takes in turn
 - `src/lib/stage.ts` – what counts as a phone. Phones get smaller shadows and mirrors, and canvases ignore the address bar sliding away
 - `src/components/entrance/dawn.tsx` – the first picture of the loading screen, drawn without any script
 - `src/lib/gsap.ts` – `whenMotion()` wraps every scroll scene, so the still version stays complete
