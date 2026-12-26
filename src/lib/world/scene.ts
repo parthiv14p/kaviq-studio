@@ -13,6 +13,7 @@ import { roll, teachFold } from "./fold";
 import { createHalo } from "./halo";
 import { air, createSky } from "@/lib/story/air";
 import { createTraveller } from "@/lib/story/traveller";
+import { lite } from "@/lib/stage";
 import { createShine } from "./shine";
 import { GATE, MARK, LAY, type Pose } from "./stops";
 
@@ -34,20 +35,23 @@ export function createWorld(canvas: HTMLCanvasElement, family: string) {
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(45, 1, 0.1, 140);
   const day = new T.Color(INK.cream), haze = new T.Color("#dcd8cc"), hazeNight = new T.Color("#46567a"), dusk = new T.Color("#22304f"), sky = haze.clone();
   // The same sky as the opening film, drawn close enough for this camera.
-  const heaven = createSky(); heaven.scale.setScalar(0.2); scene.add(heaven); const fog = new T.Fog(sky, 20, 66); scene.fog = fog;
+  const heaven = createSky(); heaven.scale.setScalar(0.2); scene.add(heaven); const slim = lite(), reach = slim ? 52 : 72, fog = new T.Fog(sky, slim ? 16 : 20, slim ? 48 : 66); scene.fog = fog; let frame = 0;
   scene.add(new T.HemisphereLight("#f3f3f8", "#ece9e2", 2.12));
-  const sun = new T.DirectionalLight("#fff8ec", 1.72); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
+  const sun = new T.DirectionalLight("#fff8ec", 1.72); sun.castShadow = true; sun.shadow.mapSize.set(slim ? 1024 : 2048, slim ? 1024 : 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 60 }); scene.add(sun, sun.target);
 
   // Pictures arrive a few at a time, sized by the same image service as the pages.
   const files = new Map<string, Promise<T.Texture>>(), loader = new T.TextureLoader(); let lane: Promise<unknown>[] = [Promise.resolve(), Promise.resolve(), Promise.resolve()], turn = 0;
+  // A white dot stands in until a picture arrives, so its arrival does not compile the material again.
+  const blank = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.colorSpace = T.SRGBColorSpace; blank.needsUpdate = true;
   const load: Load = (path, onto) => {
+    onto.map ??= blank;
     let f = files.get(path);
     if (!f) {
       const n = turn++ % 3; f = lane[n].then(() => loader.loadAsync(`/media/world/${path}.webp`).catch(() => loader.loadAsync(`/_next/image?url=${encodeURIComponent(`/media/${path}.webp`)}&w=1080&q=75`))).then((t) => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; gl.initTexture(t); return t; });
       lane = lane.map((l, i) => (i === n ? f!.catch(() => {}) : l)); files.set(path, f);
     }
-    f.then((t) => { onto.map = t; onto.color.set("#ffffff"); onto.needsUpdate = true; }, () => {});
+    f.then((t) => { onto.map = t; onto.color.set("#ffffff"); }, () => {});
   };
 
   /** Things far from the camera are switched off. */
@@ -60,7 +64,7 @@ export function createWorld(canvas: HTMLCanvasElement, family: string) {
   const ground: T.MeshLambertMaterial[] = [];
   const floor = (w: number, d: number, y: number, z: number, color = INK.cream) => { const m = new T.CanvasTexture(tile); m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(w / 3, d / 3); m.anisotropy = 8; m.colorSpace = T.SRGBColorSpace; const f = new T.Mesh(/* Cut into strips, so the floor can roll up. */ new T.PlaneGeometry(w, d, 1, Math.round(d / 1.5)), new T.MeshLambertMaterial({ color, map: m })); ground.push(f.material); f.rotation.x = -Math.PI / 2; f.position.set(0, y, z); f.receiveShadow = true; scene.add(f); };
   floor(84, 276, 0, -94);
-  const shine = createShine(cam); scene.add(shine.mesh);
+  const shine = createShine(cam, slim ? 256 : 448); scene.add(shine.mesh);
 
   // Colonnades either side of the long rooms.
   const zs: number[] = []; for (let z = -12; z > -188; z -= 6) zs.push(z); for (let z = -219; z > -229; z -= 6) zs.push(z);
@@ -205,9 +209,9 @@ export function createWorld(canvas: HTMLCanvasElement, family: string) {
       const groups = new Map<T.Material, T.Mesh[]>(), beat = () => new Promise((r) => setTimeout(r, 34));
       scene.traverseVisible((o) => { if (!(o instanceof T.Mesh)) return; const m = Array.isArray(o.material) ? o.material[o.material.length - 1] : o.material; groups.set(m, [...(groups.get(m) ?? []), o]); });
       const all = [...groups.values()], masks = new Map(all.flat().map((o) => [o, [o.layers.mask, o.frustumCulled] as const])), hide = (o: T.Mesh) => { o.layers.mask = 0; }; all.flat().forEach(hide);
-      gl.setSize(64, 64, false);
-      for (let i = 0; i < all.length; i += 2) { const now = all.slice(i, i + 2).flat(); now.forEach((o) => { o.layers.mask = masks.get(o)![0]; o.frustumCulled = false; }); /* One object at a time: compiling the scene would take every material at once. */ for (const o of now.filter((o, n) => now.findIndex((x) => x.material === o.material) === n)) await gl.compileAsync(o, cam, scene); gl.render(scene, cam); now.forEach(hide); await beat(); }
-      masks.forEach(([mask, cull], o) => { o.layers.mask = mask; o.frustumCulled = cull; }); gl.setSize(innerWidth, innerHeight, false); gl.render(scene, cam);
+      const full = gl.getSize(new T.Vector2()); gl.setSize(64, 64, false); const mirror = new T.WebGLRenderTarget(64, 64, { type: T.HalfFloatType });
+      for (let i = 0; i < all.length; i += 2) { const now = all.slice(i, i + 2).flat(); now.forEach((o) => { o.layers.mask = masks.get(o)![0]; o.frustumCulled = false; }); /* One object at a time: compiling the scene would take every material at once. */ for (const o of now.filter((o, n) => now.findIndex((x) => x.material === o.material) === n)) { await gl.compileAsync(o, cam, scene); /* The mirror in the floor needs its own version of everything. */ gl.setRenderTarget(mirror); const ready = gl.compileAsync(o, cam, scene); gl.setRenderTarget(null); await ready; } gl.render(scene, cam); gl.setRenderTarget(mirror); gl.render(scene, cam); gl.setRenderTarget(null); now.forEach(hide); await beat(); }
+      masks.forEach(([mask, cull], o) => { o.layers.mask = mask; o.frustumCulled = cull; }); mirror.dispose(); gl.setSize(full.x, full.y, false); gl.render(scene, cam); /* From here on phones redraw the shadows every second frame. */ if (slim) gl.shadowMap.autoUpdate = false;
     },
     setName,
     /** Stands the chosen services on the table in two columns, so they stay together however many there are. */
@@ -231,8 +235,8 @@ export function createWorld(canvas: HTMLCanvasElement, family: string) {
       room.background = day; key.position.set(4, 7, 6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = 0.03; Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); room.add(new T.HemisphereLight("#f3f3f8", "#ece9e2", 1.9), key);
       const ground = new T.Mesh(new T.PlaneGeometry(60, 60), new T.ShadowMaterial({ color: INK.navy, opacity: 0.24 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true;
       it.position.y = 1.35; it.rotation.y = -0.38; room.add(ground, it); eye.position.set(0, 2.3, 6.6); eye.lookAt(0, 1.15, 0);
-      const c = document.createElement("canvas"); c.width = c.height = 1080; roll.value.x = 0; gl.setPixelRatio(1); gl.setSize(1080, 1080, false); gl.render(room, eye); c.getContext("2d")!.drawImage(gl.domElement, 0, 0, 1080, 1080);
-      roll.value.x = bend; gl.setPixelRatio(dpr); gl.setSize(was.x, was.y, false); gl.render(scene, cam); room.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); key.shadow.map?.dispose(); return c;
+      const c = document.createElement("canvas"); c.width = c.height = 1080; roll.value.x = 0; gl.shadowMap.needsUpdate = true; gl.setPixelRatio(1); gl.setSize(1080, 1080, false); gl.render(room, eye); c.getContext("2d")!.drawImage(gl.domElement, 0, 0, 1080, 1080);
+      roll.value.x = bend; gl.setPixelRatio(dpr); gl.setSize(was.x, was.y, false); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); room.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); key.shadow.map?.dispose(); return c;
     },
     party() { who.jump(); toys.forEach((t, i) => { t.v = 5 + (i % 3); t.spin += Math.PI * 4; }); },
     hop(id: string) { if (id === "traveller") { who.jump(); return; } toys.forEach((t) => { if (t.id === id) { t.v = 5.2; t.spin += Math.PI * 2; } }); },
@@ -253,7 +257,7 @@ export function createWorld(canvas: HTMLCanvasElement, family: string) {
       sky.copy(haze).lerp(hazeNight, dark).lerp(dusk, late); fog.color.copy(sky);
       air.t.value += dt; air.night.value = Math.max(dark, late); air.disk.value = -1; air.glow.value = 0.8; heaven.position.copy(cam.position); shine.place(cam.position, folded, Math.max(dark, late)); doorway.opacity = dark * smooth((z - 1) / 7); door.visible = doorway.opacity > 0.01;
       sun.target.position.set(0, Math.max(0, cam.position.y - 3), z - 9); sun.position.copy(sun.target.position).add(tmp.set(13 - hour * 25 + (dark > 0.5 ? 0 : (12 - (time.get() ?? 12)) * 0.9), 17 - hour * 5, 9)); sun.intensity = 1.72 - late * 0.15 - dark * 0.35;
-      for (const p of parts) p.o.visible = p.z < z + 14 && p.z > z - 72;
+      for (const p of parts) p.o.visible = p.z < z + 14 && p.z > z - reach;
 
       // The orb keeps its distance, crosses the sky with the hours and steps aside while the studio is folded or the roof has its own moon.
       const h24 = time.get() ?? 12, across = ((h24 + (dark > 0.5 ? 12 : 0)) % 24 - 6) / 12, shy = (1 - folded) * /* gone before the big moon over the roof comes into view */ smooth((z + 226) / 14), up = tall ? 1.15 : 1; orb.visible = shy > 0.05 && z < LAY.gates[0] + 4;
@@ -309,6 +313,7 @@ export function createWorld(canvas: HTMLCanvasElement, family: string) {
       guideInk.color.copy(gold).lerp(tint.copy(inkDay).lerp(inkNight, Math.max(late, dark)), dock); guideInk.emissive.copy(gold).multiplyScalar(0.3 * (1 - dock));
       guide.rotation.y = turnBy; const wide = 0.215 * WHO * (1 - dock) + v.size * dock; guide.scale.setScalar(wide);
       trail.forEach((p, i) => { p.lerp(i ? trail[i - 1] : guide.position, 1 - Math.exp(-dt * 16)); const s = tail[i]; s.position.copy(p); s.rotation.y = turnBy + i * 0.5; s.visible = dock > 0.03 && dock < 0.97 && p.distanceTo(guide.position) > wide * 0.7; });
+      if (slim && frame++ % 2 === 0) gl.shadowMap.needsUpdate = true;
       gl.render(scene, cam);
     },
     /** Drops the reflections, for graphics that struggle. */

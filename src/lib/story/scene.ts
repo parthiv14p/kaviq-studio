@@ -5,6 +5,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { arch, logo, star } from "@/lib/world/parts";
 import { air, createHills, createMist, createSky, createWater } from "./air";
+import { lite } from "@/lib/stage";
 import { createTraveller } from "./traveller";
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a: number, b: number, k: number) => a + (b - a) * k, span = (v: number, a: number, b: number) => clamp((v - a) / (b - a)), ease = (k: number) => k * k * k * (k * (k * 6 - 15) + 10);
@@ -18,15 +19,15 @@ export type Beat = { /** Seconds since the last frame. */ dt: number; /** The vi
  */
 export function createStory(canvas: HTMLCanvasElement, night0: number, works: string[], caught: (n: number) => void) {
   let gl: T.WebGLRenderer; try { gl = new T.WebGLRenderer({ canvas, powerPreference: "high-performance" }); } catch { return null; }
-  gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; gl.toneMapping = T.NeutralToneMapping; gl.toneMappingExposure = 1; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; const small = innerWidth < 760;
+  gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; gl.toneMapping = T.NeutralToneMapping; gl.toneMappingExposure = 1; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; const small = innerWidth < 760, light = lite();
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, 0.1, 1400);
-  const sky = createSky(), hills = createHills(), mist = createMist(), water = createWater(512); scene.add(sky, hills, mist.group, water.mesh);
+  const sky = createSky(), hills = createHills(), mist = createMist(), water = createWater(light ? 320 : 512, light); scene.add(sky, hills, mist.group, water.mesh);
   air.night.value = night0;
 
   // The sky lights everything, so metal and wool pick up its colours.
   const pm = new T.PMREMGenerator(gl), envScene = new T.Scene(), envSky = createSky(); envScene.add(envSky); let env: T.WebGLRenderTarget | null = null, envNight = -1;
   const relight = () => { envNight = air.night.value; env?.dispose(); env = pm.fromScene(envScene, 0, 0.1, 1000); scene.environment = env.texture; };
-  const back = new T.DirectionalLight("#fff0d2", 3.2), fill = new T.DirectionalLight("#cfdaf0", 1.5); back.castShadow = true; back.shadow.mapSize.set(1024, 1024); Object.assign(back.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1, near: 1, far: 24 }); back.shadow.bias = -0.0006; back.shadow.normalBias = 0.02; scene.add(back, back.target, fill, fill.target);
+  const back = new T.DirectionalLight("#fff0d2", 3.2), fill = new T.DirectionalLight("#cfdaf0", 1.5); back.castShadow = true; back.shadow.mapSize.set(light ? 512 : 1024, light ? 512 : 1024); Object.assign(back.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1, near: 1, far: 24 }); back.shadow.bias = -0.0006; back.shadow.normalBias = 0.02; scene.add(back, back.target, fill, fill.target);
 
   const starInk = new T.MeshStandardMaterial({ color: "#fff6e2", emissive: "#ffe2a6", emissiveIntensity: 2.4, roughness: 0.35 });
   const hero = createTraveller(star(starInk), starInk); scene.add(hero.root, hero.scarf);
@@ -37,10 +38,10 @@ export function createStory(canvas: HTMLCanvasElement, night0: number, works: st
   const halo = new T.Mesh(new T.RingGeometry(0.985, 1, 128), new T.MeshBasicMaterial({ color: new T.Color("#fff0cc").multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); scene.add(halo);
 
   // Work of the studio, standing in the water along the way. It surfaces as the traveller comes near.
-  const plaster = new T.MeshStandardMaterial({ color: "#ece4d1", roughness: 0.8 }), frame = arch(3.9, 4.5, 1.62, 2.35, 0.45), loader = new T.TextureLoader(), gates = works.map((src, i) => {
-    const g = new T.Group(), a = new T.Mesh(frame, plaster), pic = new T.MeshBasicMaterial({ color: "#a6aec0" }); a.castShadow = false; g.add(a);
+  const blank = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.colorSpace = T.SRGBColorSpace; blank.needsUpdate = true; const plaster = new T.MeshStandardMaterial({ color: "#ece4d1", roughness: 0.8 }), frame = arch(3.9, 4.5, 1.62, 2.35, 0.45), loader = new T.TextureLoader(), gates = works.map((src, i) => {
+    const g = new T.Group(), a = new T.Mesh(frame, plaster), pic = new T.MeshBasicMaterial({ color: "#a6aec0", map: blank }); a.castShadow = false; g.add(a);
     const shape = new T.Shape(); shape.moveTo(-1.62, 0.02); shape.lineTo(1.62, 0.02); shape.lineTo(1.62, 2.35); shape.absarc(0, 2.35, 1.62, 0, Math.PI, false); shape.closePath(); const p = new T.ShapeGeometry(shape, 40), at = p.getAttribute("position"), uv = p.getAttribute("uv") as T.BufferAttribute; for (let n = 0; n < at.count; n++) uv.setXY(n, at.getX(n) / 3.97 + 0.5, at.getY(n) / 3.97);
-    loader.load(src, (t) => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const r = (t.image as HTMLImageElement).width / (t.image as HTMLImageElement).height; t.repeat.set(Math.min(1, 1 / r), Math.min(1, r)); t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2); pic.map = t; pic.color.set("#ffffff"); pic.needsUpdate = true; });
+    loader.load(src, (t) => { t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; const r = (t.image as HTMLImageElement).width / (t.image as HTMLImageElement).height; t.repeat.set(Math.min(1, 1 / r), Math.min(1, r)); t.offset.set((1 - t.repeat.x) / 2, (1 - t.repeat.y) / 2); pic.map = t; pic.color.set("#ffffff"); });
     const m = new T.Mesh(p, pic); m.position.z = 0.05; g.add(m); const s = i % 2 ? 1 : -1; g.position.x = s * (small ? 4.5 : 6.6 + i * 0.7); g.rotation.y = -s * 0.42; g.visible = false; scene.add(g); return { g, off: 9 + i * 7, up: 0 };
   });
 
@@ -49,7 +50,7 @@ export function createStory(canvas: HTMLCanvasElement, night0: number, works: st
   const N = small ? 60 : 130, dust = new T.InstancedMesh(new T.SphereGeometry(0.012, 6, 5), glow, N), seeds = Array.from({ length: N }, () => [Math.random(), Math.random(), Math.random()]), o = new T.Object3D(); dust.frustumCulled = false; scene.add(dust);
   for (const [z, w, h] of [[-18, 60, 2.4], [-34, 90, 3.6], [-62, 150, 7], [-110, 240, 13]] as const) mist.add(z, w, h);
 
-  const composer = new EffectComposer(gl, new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 2 })), bloom = new UnrealBloomPass(new T.Vector2(8, 8), 0.42, 0.6, 1.02); const wide = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => wide(w / 2, h / 2); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
+  const composer = new EffectComposer(gl, new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType, samples: 2 })), bloom = new UnrealBloomPass(new T.Vector2(8, 8), 0.42, 0.6, 1.02); const wide = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => wide(w / (light ? 3 : 2), h / (light ? 3 : 2)); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   // The mirror leaves out what nobody would miss: mist and dust.
   water.mesh.getReflectionCamera(cam); cam.layers.enable(1); dust.layers.set(1); mist.group.children.forEach((m) => m.layers.set(1));

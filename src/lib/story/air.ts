@@ -77,7 +77,7 @@ export function createMist() {
 }
 
 /** Still water. It mirrors the world, and every touch leaves a ring that travels outward. */
-export function createWater(size: number) {
+export function createWater(size: number, light = false) {
   const RINGS = 6, rings = Array.from({ length: RINGS }, () => new T.Vector4(0, 0, -99, 0)); let next = 0;
   const w = new Reflector(new T.PlaneGeometry(900, 900), {
     textureWidth: size, textureHeight: size, multisample: 0,
@@ -97,6 +97,9 @@ export function createWater(size: number) {
     },
   });
   // The reflector copies its uniforms; these have to stay shared.
-  const m = w.material as T.ShaderMaterial; Object.assign(m.uniforms, air); m.uniforms.rings = { value: rings }; w.rotation.x = -Math.PI / 2; w.renderOrder = 8; w.frustumCulled = false;
+  const m = w.material as T.ShaderMaterial; Object.assign(m.uniforms, air); m.uniforms.rings = { value: rings }; w.rotation.x = -Math.PI / 2;
+  // On phones the mirror is drawn every second frame. The waves hide the difference.
+  if (light) { const draw = w.onBeforeRender; let beat = 0; w.onBeforeRender = function (...a) { if (beat++ % 2 === 0) draw.apply(this, a); }; }
+  w.renderOrder = 8; w.frustumCulled = false;
   return { mesh: w, touch(x: number, z: number, force = 1) { rings[next++ % RINGS].set(x, z, air.t.value, force); } };
 }

@@ -96,7 +96,14 @@ html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-stopped { overflow: clip; }
 
 /* The entrance: a loading screen over everything, then the ground under the words of the home page. If its script never runs, it clears by itself. */
-.entrance { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: var(--color-navy); touch-action: none; html[data-sky="night"]:not([data-world="off"]) & { --head: var(--color-cream); color: var(--color-cream); } animation: entrance-out 0.5s ease 11s forwards; &[data-stage="hero"] { z-index: 5; pointer-events: none; } }
+.entrance { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: var(--color-navy); touch-action: none; html[data-sky="night"]:not([data-world="off"]) & { --head: var(--color-cream); color: var(--color-cream); } animation: entrance-out 0.5s ease 16s forwards, early 7s cubic-bezier(0.15, 0.6, 0.35, 1) both; &[data-stage="hero"] { z-index: 5; pointer-events: none; } }
+/* Before the script arrives the count and the ink already move, by themselves, to 20. */
+@property --n { syntax: "<integer>"; inherits: true; initial-value: 0; }
+@property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+@keyframes early { from { --n: 0; --p: 0; } to { --n: 20; --p: 0.2; } }
+.count::before { counter-reset: n var(--n); content: counter(n); }
+.dawn { background: linear-gradient(var(--color-mist), #ccccc8 55%, var(--color-light) 58%); & .sun { background: linear-gradient(var(--color-light), var(--color-cream)); box-shadow: 0 0 90px 30px rgb(246 243 233 / 0.55); } & .sea { background: linear-gradient(#d3d2cb, #8c97ae); } & .ink { clip-path: inset(calc(100% - min(1, var(--p) * 5.4) * 100%) 0 0 0); } & .mirror { opacity: 0.55; mask: linear-gradient(transparent, #000 90%), repeating-linear-gradient(#000 0 7px, transparent 7px 10px); mask-composite: intersect; }
+  html[data-sky="night"]:not([data-world="off"]) & { background: linear-gradient(var(--color-navy), #3c4a69 58%); & .sun { box-shadow: 0 0 110px 20px rgb(240 235 217 / 0.22); } & .sea { background: linear-gradient(#36435f, var(--color-navy)); } & .mirror { opacity: 0.32; } } }
 @keyframes entrance-out { to { opacity: 0; visibility: hidden; } }
 
 @property --at { syntax: "<number>"; inherits: true; initial-value: 1; }

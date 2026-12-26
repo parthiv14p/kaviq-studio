@@ -3,9 +3,9 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 import { LAY } from "./stops";
 
 /** Polish on the floor: a faint, softened reflection that fades with distance. It lies on the ground floor, then on the roof. */
-export function createShine(cam: T.Camera) {
+export function createShine(cam: T.Camera, size = 448) {
   const amount = { value: 0 }, mesh = new Reflector(new T.PlaneGeometry(1, 1), {
-    textureWidth: 448, textureHeight: 448, multisample: 0,
+    textureWidth: size, textureHeight: size, multisample: 0,
     shader: {
       name: "Shine", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, amount },
       vertexShader: "uniform mat4 textureMatrix; varying vec4 m; varying vec3 w; void main() { m = textureMatrix * vec4(position, 1.0); w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }",

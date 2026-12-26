@@ -33,6 +33,8 @@ Copy `.env.example` to `.env.local` (or set the same variables on your host), th
 
 Everyone starts with motion on. The Motion switch in the footer turns it off, and the choice is saved in their browser. To follow each visitor's device setting instead, change the default in the `seen` script in `src/app/layout.tsx`.
 
+- `src/lib/stage.ts` – what counts as a phone. Phones get smaller shadows and mirrors, and canvases ignore the address bar sliding away
+- `src/components/entrance/dawn.tsx` – the first picture of the loading screen, drawn without any script
 - `src/lib/gsap.ts` – `whenMotion()` wraps every scroll scene, so the still version stays complete
 - `live:` / `not-live:` – Tailwind variants for the two versions
 - `still:` – Tailwind variant for the version without motion or WebGL, where each view of the studio is a picture

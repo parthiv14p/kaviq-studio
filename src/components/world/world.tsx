@@ -12,11 +12,12 @@ import { nudgeOrder } from "@/lib/orders";
 import { nightAt, setHour, sky, startSky } from "@/lib/sky";
 import { pluck } from "@/lib/sound";
 import { startStars, takeStar, type StarId } from "@/lib/stars";
+import { lite, onStage } from "@/lib/stage";
 import { connect } from "@/lib/world/link";
 import type { View, World as Scene } from "@/lib/world/scene";
 import { landing, poseOf, type Pose, type V } from "@/lib/world/stops";
 
-type Mark = { from: number; to: number; pose: Pose; shift: [number, number] };
+type Mark = { top: number; end: number; from: number; to: number; pose: Pose; shift: [number, number] };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const mix3 = (a: V, b: V, k: number): V => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 const smoother = (k: number) => k * k * k * (k * (k * 6 - 15) + 10);
@@ -42,13 +43,13 @@ export function World() {
     if (!motionOn()) return;
     const el = canvas.current!, root = document.documentElement;
     startSky(); startStars();
-    let scene: Scene | null = null, dead = false, marks: Mark[] = [], dpr = Math.min(devicePixelRatio, 1.75), slow = 0;
-    let warm = 0, now: View | null = null, hid = true, flight: { a: View; b: View; k: number; time: number; arc: number; landed: boolean } | null = null;
+    let scene: Scene | null = null, dead = false, marks: Mark[] = [], dpr = Math.min(devicePixelRatio, lite() ? 1.5 : 1.75), slow = 0;
+    let drops = 0, warm = 0, now: View | null = null, hid = true, flight: { a: View; b: View; k: number; time: number; arc: number; landed: boolean } | null = null;
     const pointer = { x: 0, y: 0, tx: 0, ty: 0, dx: 0, dy: 0, free: false, moved: false };
 
     const scan = () => {
       const h = innerHeight, y = scrollY;
-      marks = [...document.querySelectorAll<HTMLElement>("[data-stop]")].map((s) => { const r = s.getBoundingClientRect(), top = r.top + y, a = top + h / 2, b = top + r.height - h / 2; return { from: a <= b ? a : (a + b) / 2, to: a <= b ? b : (a + b) / 2, pose: placed(s.dataset.stop), shift: shiftFor(s.dataset.side, s.dataset.lift, s.dataset.slide) }; });
+      marks = [...document.querySelectorAll<HTMLElement>("[data-stop]")].map((s) => { const r = s.getBoundingClientRect(), top = r.top + y, a = top + h / 2, b = top + r.height - h / 2; return { top, end: top + r.height, from: a <= b ? a : (a + b) / 2, to: a <= b ? b : (a + b) / 2, pose: placed(s.dataset.stop), shift: shiftFor(s.dataset.side, s.dataset.lift, s.dataset.slide) }; });
     };
     rescan.current = scan;
 
@@ -61,7 +62,7 @@ export function World() {
       const k = i === 0 || a === b ? 0 : smoother(Math.max(0, Math.min(1, ((f - a.to) / Math.max(1, b.from - a.to) - 0.12) / 0.76)));
       return { p: mix3(a.pose.p, b.pose.p, k), l: mix3(a.pose.l, b.pose.l, k), star: mix3(a.pose.star, b.pose.star, smoother(Math.min(1, k * 1.25))), size: mix(a.pose.size, b.pose.size, k), dock: mix(a.pose.dock, b.pose.dock, k), who: mix3(a.pose.who, b.pose.who, smoother(Math.min(1, k * 1.15))), shift: [mix(a.shift[0], b.shift[0], k), mix(a.shift[1], b.shift[1], k)] };
     };
-    const inView = () => { for (const s of document.querySelectorAll("[data-stop]")) { const r = s.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) return true; } return false; };
+    const inView = () => marks.some((m) => m.end > scrollY && m.top < scrollY + innerHeight);
 
     const tick = (time: number, delta: number) => {
       if (!scene) return;
@@ -88,13 +89,13 @@ export function World() {
       // Walking in through the doors.
       // The home page stands still in its courtyard behind the headline. It is drawn a few times to be ready, then not until it shows.
       if (studioHidden() && ++warm > 6) return;
-      const intro = document.querySelector('[data-stop="court"]') ? 0 : open > 0 ? Math.pow(1 - Math.min(1, open / 2600), 3) : 1, view = intro > 0.001 ? copy(now) : now;
+      const intro = open > 2600 ? 0 : document.querySelector('[data-stop="court"]') ? 0 : open > 0 ? Math.pow(1 - Math.min(1, open / 2600), 3) : 1, view = intro > 0.001 ? copy(now) : now;
       if (intro > 0.001) { view.p[2] += intro * 9; view.p[1] += intro * 1.2; }
       scene.render(view, time, dt, pointer.x, pointer.y);
       // Slower machines get fewer pixels rather than fewer frames.
-      if (open > 4000 && delta < 200) { slow = slow * 0.96 + (delta > 22 ? 1 : 0) * 0.04; if (slow > 0.6 && dpr <= 0.85 && scene.plain()) slow = 0; else if (slow > 0.6 && dpr > 0.85) { dpr = Math.max(0.85, dpr * 0.8); slow = 0; size(); } }
+      if (open > 4000 && delta < 200) { slow = slow * 0.96 + (delta > 22 ? 1 : 0) * 0.04; /* A phone in low-power mode never gets past 30 frames, so it gives up detail twice at most. */ const least = lite() ? 1 : 0.85; if (slow > 0.6 && dpr <= least && scene.plain()) slow = 0; else if (slow > 0.6 && dpr > least && drops++ < 5) { dpr = Math.max(least, dpr * 0.8); slow = 0; size(); } }
     };
-    const size = () => { scene?.resize(innerWidth, innerHeight, dpr); scan(); };
+    const size = () => { scene?.resize(el.clientWidth, el.clientHeight, dpr); scan(); };
 
     const move = (e: PointerEvent) => {
       const x = (e.clientX / innerWidth) * 2 - 1, y = 1 - (e.clientY / innerHeight) * 2;
@@ -121,7 +122,7 @@ export function World() {
     waitFor(document.fonts.load(`800 60px ${family}`, "KAVIQ").catch(() => {}).then(() => Promise.race([showing, new Promise((r) => setTimeout(r, 6000))])).then(() => import("@/lib/world/scene")).then(async ({ createWorld }) => {
       if (dead) return;
       const made = createWorld(el, family); if (!made) { root.dataset.world = "off"; return; }
-      made.setName(brandName()); made.resize(innerWidth, innerHeight, dpr); await made.warm(); if (dead) return;
+      made.setName(brandName()); made.resize(el.clientWidth, el.clientHeight, dpr); await made.warm(); if (dead) return;
       scene = made; scan();
       connect({
         choose: (ids) => made.pick(ids), party: () => made.party(), photograph: () => made.photograph(),
@@ -135,9 +136,9 @@ export function World() {
     }).catch((e) => { if (!dead) root.dataset.world = "off"; throw e; }));
     el.addEventListener("webglcontextlost", () => { root.dataset.world = "off"; });
     const ro = new ResizeObserver(scan); ro.observe(document.body); const offName = onBrand(() => scene?.setName(brandName()));
-    window.addEventListener("resize", size); window.addEventListener("pointermove", move, { passive: true }); window.addEventListener("click", click); gsap.ticker.add(tick); holds.forEach(([n, f]) => window.addEventListener(n, f as EventListener));
-    return () => { dead = true; connect(null); ro.disconnect(); offName(); gsap.ticker.remove(tick); letGo(); holds.forEach(([n, f]) => window.removeEventListener(n, f as EventListener)); window.removeEventListener("resize", size); window.removeEventListener("pointermove", move); window.removeEventListener("click", click); scene?.dispose(); scene = null; };
+    const offStage = onStage(el, size); window.addEventListener("pointermove", move, { passive: true }); window.addEventListener("click", click); gsap.ticker.add(tick); holds.forEach(([n, f]) => window.addEventListener(n, f as EventListener));
+    return () => { dead = true; connect(null); ro.disconnect(); offName(); gsap.ticker.remove(tick); letGo(); holds.forEach(([n, f]) => window.removeEventListener(n, f as EventListener)); offStage(); window.removeEventListener("pointermove", move); window.removeEventListener("click", click); scene?.dispose(); scene = null; };
   }, []);
 
-  return <canvas ref={canvas} aria-hidden className="pointer-events-none fixed inset-0 z-0 h-full w-full still:hidden" />;
+  return <canvas ref={canvas} aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-0 h-full w-full pointer-coarse:h-lvh still:hidden" />;
 }
