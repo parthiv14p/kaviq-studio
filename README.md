@@ -20,6 +20,10 @@ Copy `.env.example` to `.env.local` (or set the same variables on your host), th
 | `INQUIRY_WEBHOOK_URL` **or** `RESEND_API_KEY` and `INQUIRY_TO_EMAIL` | Where the contact form sends inquiries. Without one, the live form says it isn't taking messages. In development, inquiries are saved to `.data/inquiries.jsonl`. With Resend and no domain, `INQUIRY_TO_EMAIL` must be the address of the Resend account. Once a domain is verified there, set `INQUIRY_FROM_EMAIL` to an address on it. |
 | `NEXT_PUBLIC_SITE_URL` | Your domain, for canonical links, the sitemap and share images. |
 
+## Updating the live site
+
+The site is live at https://kaviqstudio.vercel.app. Vercel watches the `main` branch on GitHub: every push to `main` is built and published by itself. Settings such as the email key live in Vercel, not in the code; after changing one, publish again for it to take effect.
+
 ## Where things live
 
 - `src/content/` – all copy: `site.ts`, `services.ts` (including budget ranges), `projects.ts`
